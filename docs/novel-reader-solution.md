@@ -2,7 +2,7 @@
 
 > 文档状态：需求讨论稿  
 > 更新日期：2026-09-03  
-> 目标平台：Android 12+、Windows 10/11、主流 Linux LTS
+> 目标平台：Android 8.1+、Windows 10/11、主流 Linux LTS
 
 ## 1. 项目概述
 
@@ -37,7 +37,7 @@
 
 ### 3.1 纳入范围
 
-- Android 12 及以上。
+- Android 8.1 及以上（API 27+）。
 - Windows 10/11。
 - 主流 Linux LTS 发行版。
 - 普通 TXT 文件。

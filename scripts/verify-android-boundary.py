@@ -25,7 +25,10 @@
   [6b] 取消可达性（头文件 §7 的行为型可证形式）：`reader/**` 的取消入口（`fun cancel*`）体内
       不得出现取 `reader/**` 串行化 Mutex 门（`gate.withLock` / `gate.lock`）的调用；
       「取消入口存在」与「串行化门存在」缺一即 FAIL —— 规则不得因客体缺失而空转通过；
-  [7] Kotlin 业务边界：`core/` 不得引用 Compose/Activity 状态，也不得引用 `experiments/` 探针。
+  [7] Kotlin 业务边界：`core/` 不得引用 Compose/Activity 状态，也不得引用 `experiments/` 探针；
+  [8] JNI 出参数组类型：`jni_write_out` 只服务 `jbyteArray`；`jlongArray` / `jintArray` 出参必须用
+      `jni_write_long_out` / `jni_write_int_out`。错位的后果是**核心写入成功、包装层返回错误码**
+      —— 界面报「被拒/失败」但数据已改（2026-12-11 模拟器实测：新建/删除分类、清历史）。
 
 退出码：0 = 全部通过；1 = 存在违规；2 = 脚本自身前提缺失（头文件 / Kotlin 目录缺失）。
 
@@ -656,6 +659,109 @@ def check_buffer_release(
         )
 
 
+JNI_ARRAY_PARAM_RE = re.compile(r"\b(jbyteArray|jlongArray|jintArray)\s+(\w+)")
+
+
+def parse_jni_functions(c_text: str) -> list[tuple[str, dict[str, str], str]]:
+    """解析 JNI 导出包装：`(函数名, {参数名: 数组类型}, 函数体文本)`。
+
+    只认 `JNIEXPORT ... NR_JNI(name)(...)` 形式的包装；C 层静态辅助函数不参与。
+    """
+    functions: list[tuple[str, dict[str, str], str]] = []
+    for match in re.finditer(r"JNIEXPORT[^(]*NR_JNI\((\w+)\)\(", c_text):
+        name = match.group(1)
+        paren_start = match.end() - 1
+        depth = 1
+        i = paren_start + 1
+        while i < len(c_text) and depth > 0:
+            if c_text[i] == "(":
+                depth += 1
+            elif c_text[i] == ")":
+                depth -= 1
+            i += 1
+        header_params = c_text[paren_start + 1:i - 1]
+        body_start = c_text.find("{", i)
+        if body_start < 0:
+            continue
+        depth = 1
+        j = body_start + 1
+        while j < len(c_text) and depth > 0:
+            if c_text[j] == "{":
+                depth += 1
+            elif c_text[j] == "}":
+                depth -= 1
+            j += 1
+        body = c_text[body_start:j]
+        params = {pm.group(2): pm.group(1) for pm in JNI_ARRAY_PARAM_RE.finditer(header_params)}
+        functions.append((name, params, body))
+    return functions
+
+
+def check_jni_out_param_types(c_text: str, report: Report) -> None:
+    """[8] JNI 出参数组类型：字节 / long / int 写回器不得错位。
+
+    背景（2026-12-11 模拟器实测）：`nr_create_category` 把 `jlongArray` 出参交给按**字节数**
+    校验的 `jni_write_out` —— `GetArrayLength` 对 long 数组返回**元素数** 1 < 8 字节，于是
+    核心插入成功、包装层却返回 `NR_ERR_INVALID_ARGUMENT`；界面报「新建分类被拒」，分类实际
+    已落库且列表不回读。同型错误另有 delete_category / clear_history_entry /
+    clear_history_for_book 三处。
+    """
+    print("[8] JNI 出参数组类型（byte/long/int 写回器不得错位）")
+    problems: list[str] = []
+    for name, params, body in parse_jni_functions(c_text):
+        for call in re.finditer(r"jni_write_out\(env,\s*(\w+)", body):
+            ptype = params.get(call.group(1))
+            if ptype in ("jlongArray", "jintArray"):
+                problems.append(
+                    f"{name}: `{call.group(1)}` 是 {ptype}，不得用 jni_write_out（应按元素写回）"
+                )
+        for call in re.finditer(r"jni_write_long_out\(env,\s*(\w+)", body):
+            ptype = params.get(call.group(1))
+            if ptype is not None and ptype != "jlongArray":
+                problems.append(f"{name}: `{call.group(1)}` 是 {ptype}，jni_write_long_out 只接受 jlongArray")
+        for call in re.finditer(r"jni_write_int_out\(env,\s*(\w+)", body):
+            ptype = params.get(call.group(1))
+            if ptype is not None and ptype != "jintArray":
+                problems.append(f"{name}: `{call.group(1)}` 是 {ptype}，jni_write_int_out 只接受 jintArray")
+
+    if problems:
+        for item in problems:
+            report.fail(f"[8] JNI 出参数组错位：{item}（核心可能已写入、包装层却报错 → 假失败）")
+    else:
+        report.ok("[8] 全部 JNI 包装的出参数组类型与写回器匹配（byte/long/int）")
+
+    # 反向对照：错位样本必须报出，正确样本必须通过。
+    bad = (
+        "JNIEXPORT jint JNICALL NR_JNI(nr_1create_1category)(JNIEnv *env, jobject self, jlong engine,"
+        " jlong parent_id, jbyteArray name, jlongArray out_category_id) {\n"
+        "    jni_write_out(env, out_category_id, &category_id, sizeof(category_id));\n"
+        "}\n"
+    )
+    good = (
+        "JNIEXPORT jint JNICALL NR_JNI(nr_1create_1category)(JNIEnv *env, jobject self, jlong engine,"
+        " jlong parent_id, jbyteArray name, jlongArray out_category_id) {\n"
+        "    jni_write_long_out(env, out_category_id, 0, (jlong)category_id);\n"
+        "}\n"
+        "JNIEXPORT jint JNICALL NR_JNI(nr_1list_categories)(JNIEnv *env, jobject self, jlong engine,"
+        " jbyteArray out_batch) {\n"
+        "    jni_write_out(env, out_batch, &batch, sizeof(batch));\n"
+        "}\n"
+    )
+
+    def misplaced(text: str) -> list[str]:
+        found: list[str] = []
+        for _name, params, body in parse_jni_functions(text):
+            for call in re.finditer(r"jni_write_out\(env,\s*(\w+)", body):
+                if params.get(call.group(1)) in ("jlongArray", "jintArray"):
+                    found.append(call.group(1))
+        return found
+
+    if not misplaced(bad) or misplaced(good):
+        report.fail("[8] 反向对照失效：long/int 数组错用 jni_write_out 未被识别，或正确写法被误报")
+    else:
+        report.ok("[8] 反向对照：jlongArray 错用 jni_write_out 会被报出、正确写法通过")
+
+
 def check_cancel(files: dict[str, str], report: Report) -> None:
     print("[6] 取消（协作式）契约")
     carrier_text = files.get(CARRIER_SUFFIX, "")
@@ -1216,6 +1322,7 @@ def main(argv: list[str] | None = None) -> int:
     declarations = parse_kotlin_externals(files)
     check_kotlin_declarations(header_entries, declarations, report)
     check_jni_escape(header_entries, c_text, report)
+    check_jni_out_param_types(c_text, report)
     check_exported_symbols(header_entries, Path(args.so), report)
     check_error_codes(parse_header_macros(header_text), parse_kotlin_consts(files), files, report)
     check_handle_semantics(files, report)
@@ -1234,8 +1341,8 @@ def main(argv: list[str] | None = None) -> int:
         print("RESULT: FAIL — --self-test 未通过（违规检测能力未得到证明）")
         return 1
     print(
-        f"RESULT: PASS — Kotlin 声明 / JNI 转义 / 错误码 / 句柄 / 缓冲归还 / 取消 / 取消可达性 "
-        f"与冻结契约一致；断言 {report.passes} 项，跳过项 {len(report.skips)} 个（见上方 SKIP 行）"
+        f"RESULT: PASS — Kotlin 声明 / JNI 转义 / 出参数组类型 / 错误码 / 句柄 / 缓冲归还 / 取消 / "
+        f"取消可达性 与冻结契约一致；断言 {report.passes} 项，跳过项 {len(report.skips)} 个（见上方 SKIP 行）"
     )
     return 0
 

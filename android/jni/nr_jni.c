@@ -807,8 +807,9 @@ JNIEXPORT jint JNICALL NR_JNI(nr_1create_1category)(JNIEnv *env, jobject self, j
         (*env)->ReleaseByteArrayElements(env, name, name_pinned, 0);
     }
     if (code == NR_ERR_OK && out_category_id != NULL) {
-        int32_t write_code = jni_write_out(env, out_category_id, &category_id,
-                                           sizeof(category_id));
+        /* ⚠️ jlongArray 出参必须走 long 写回器：jni_write_out 按**字节数**校验，
+         * 会拿 long 数组的**元素数**（1）与 8 字节比较，误报 INVALID_ARGUMENT。 */
+        int32_t write_code = jni_write_long_out(env, out_category_id, 0, (jlong)category_id);
         if (write_code != NR_ERR_OK) {
             return (jint)write_code;
         }
@@ -837,7 +838,8 @@ JNIEXPORT jint JNICALL NR_JNI(nr_1delete_1category)(JNIEnv *env, jobject self, j
     int32_t code = nr_delete_category((uint64_t)engine, (int64_t)category_id,
                                       (int32_t)destination, (int64_t)target_id, &moved);
     if (code == NR_ERR_OK && out_moved_count != NULL) {
-        int32_t write_code = jni_write_out(env, out_moved_count, &moved, sizeof(moved));
+        /* ⚠️ jintArray 出参必须走 int 写回器（jni_write_out 按字节数校验，会误报）。 */
+        int32_t write_code = jni_write_int_out(env, out_moved_count, 0, (jint)moved);
         if (write_code != NR_ERR_OK) {
             return (jint)write_code;
         }
@@ -880,7 +882,8 @@ JNIEXPORT jint JNICALL NR_JNI(nr_1clear_1history_1entry)(JNIEnv *env, jobject se
     int32_t code =
         nr_clear_history_entry((uint64_t)engine, (int64_t)entry_id, &removed);
     if (code == NR_ERR_OK && out_removed != NULL) {
-        int32_t write_code = jni_write_out(env, out_removed, &removed, sizeof(removed));
+        /* ⚠️ jintArray 出参必须走 int 写回器（jni_write_out 按字节数校验，会误报）。 */
+        int32_t write_code = jni_write_int_out(env, out_removed, 0, (jint)removed);
         if (write_code != NR_ERR_OK) {
             return (jint)write_code;
         }
@@ -898,7 +901,8 @@ JNIEXPORT jint JNICALL NR_JNI(nr_1clear_1history_1for_1book)(JNIEnv *env, jobjec
     int32_t code =
         nr_clear_history_for_book((uint64_t)engine, (int64_t)book_id, &removed);
     if (code == NR_ERR_OK && out_removed_count != NULL) {
-        int32_t write_code = jni_write_out(env, out_removed_count, &removed, sizeof(removed));
+        /* ⚠️ jintArray 出参必须走 int 写回器（jni_write_out 按字节数校验，会误报）。 */
+        int32_t write_code = jni_write_int_out(env, out_removed_count, 0, (jint)removed);
         if (write_code != NR_ERR_OK) {
             return (jint)write_code;
         }

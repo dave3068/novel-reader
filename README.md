@@ -9,7 +9,7 @@
 - 整页分页阅读、章节导航、阅读位置恢复与书签。
 - 本地书架、阅读设置及 SQLite 持久化。
 - 可选跨设备同步（阶段 0 目录包 + 阶段 1 WebDAV）：阅读进度、书签、分类、设置与书籍副本；原 TXT 只读。
-- 桌面目标为 Linux、Windows；Android 目标为 Android 12（API 31）及以上。
+- 桌面目标为 Linux、Windows；Android 目标为 Android 8.1（API 27）及以上（当前仅提供 `arm64-v8a`）。
 
 当前版本**不支持** ZIP、EPUB、MOBI、PDF、在线书源、账号系统、正文全文搜索或连续滚动。跨设备同步未完成真实网盘/真机验收，详见 [`docs/research/sync-phase0-implementation.md`](docs/research/sync-phase0-implementation.md) 与 [`docs/research/webdav-sync-implementation.md`](docs/research/webdav-sync-implementation.md)。应用管理书架记录和缓存时不会修改或删除用户原始 TXT 文件。
 
@@ -50,7 +50,7 @@ experiments/           技术验证资料，不属于产品构建
 ## 开发环境
 
 - Rust 工具链由 [`rust-toolchain.toml`](rust-toolchain.toml) 固定为 1.98.0。
-- Android 工程使用 Gradle Wrapper；当前基线为 JDK 17、Android API 31+，首发 ABI 为 `arm64-v8a`。
+- Android 工程使用 Gradle Wrapper；当前基线为 JDK 17、minSdk 27（Android 8.1+）/ targetSdk 36，首发 ABI 为 `arm64-v8a`。
 - Linux 桌面构建需要 Slint 使用的 fontconfig/freetype 等开发依赖；本项目开发机运行说明见 [`docs/desktop/runbook.md`](docs/desktop/runbook.md)。
 - 所有 Rust 外部依赖版本须精确锁定；提交时更新相应 `Cargo.lock`。不要将密钥、本机配置、生成的 JNI 库或构建产物加入版本库。
 

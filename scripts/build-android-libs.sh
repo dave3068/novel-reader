@@ -26,7 +26,9 @@ FFI_MANIFEST="$ROOT/crates/reading-ffi/Cargo.toml"
 NDK="${ANDROID_NDK_HOME:-/opt/dev-tools/android-sdk/ndk/27.3.13750724}"
 TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/dev-tools/android-sdk}}"
-API="${NR_ANDROID_API:-31}"
+# 默认与 minSdk 对齐（Android 8.1 / API 27）：用 NDK API 27 头文件与桩库链接，
+# 直接暴露任何 API 27 之后才存在的 libc/liblog 等符号依赖。
+API="${NR_ANDROID_API:-27}"
 ABIS="arm64-v8a"
 HOST_SMOKE=0
 

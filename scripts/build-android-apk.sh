@@ -215,7 +215,7 @@ fi
     echo
     echo "- 构建时间：$(date -Iseconds)"
     echo "- 构建标记 BUILD_MARKER：\`$MARKER\`"
-    echo "- ABI：\`$ABI\`（minSdk 31 / targetSdk 36）"
+    echo "- ABI：\`$ABI\`（minSdk 27 / targetSdk 36）"
     echo "- 工具链：Gradle 8.11.1 + AGP 8.10.1 + Kotlin 2.0.21 + JDK 17 + NDK 27.3.13750724"
     echo
     echo "| 文件 | 大小(B) | sha256 | 签名状态 | 安装方式 |"

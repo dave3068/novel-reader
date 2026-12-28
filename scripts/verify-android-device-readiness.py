@@ -52,7 +52,7 @@ REQUIRED_PATTERNS: dict[str, str] = {
     "延期证据路径约定": re.escape(EVIDENCE_RELATIVE),
     "附件日志目录约定": re.escape(EVIDENCE_LOGS_RELATIVE),
     "机型记录要求": r"机型",
-    "系统版本要求（Android 12+ / minSdk 31）": r"minSdk\s*31|Android\s*12",
+    "系统版本要求（Android 8.1+ / minSdk 27）": r"minSdk\s*27|Android\s*8\.1",
     "未签名 Release 属预期的说明": r"未签名",
     "shell 进程与 shell 崩溃判读": r"shell\s*进程|shell 进程",
 }
@@ -290,7 +290,7 @@ def self_test() -> list[str]:
         ]
         + [f"| S{i} | 步骤{i} | adb install x | 期望结果{i} | 待验证 |" for i in range(1, 8)]
         + [
-            "BUILD_MARKER 核对：与 dist/BUILD-INFO.md 一致；minSdk 31（Android 12）",
+            "BUILD_MARKER 核对：与 dist/BUILD-INFO.md 一致；minSdk 27（Android 8.1）",
             "MIUI：USB 安装 与 USB 调试（安全设置）；INSTALL_FAILED_USER_RESTRICTED / INJECT_EVENTS",
             "证据写入 results/verify/android-device-verify.md，附件放 results/verify/android-device-logs/",
             "记录机型与系统版本；未签名 Release 属预期；判断 shell 进程崩溃与应用崩溃的区别",

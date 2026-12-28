@@ -8,7 +8,7 @@
   [1] APK 文件与 ZIP 结构可读、含 AndroidManifest.xml；
   [2] 包名 / versionCode / versionName 解析自**二进制 AndroidManifest.xml**
       （纯 Python 解析，不依赖 aapt2）；
-  [3] minSdk / targetSdk 与规格一致（31 / 36）；
+  [3] minSdk / targetSdk 与规格一致（27 / 36）；
   [4] `lib/<abi>/libnr_jni.so` 存在，且 ELF 头证明它就是该 ABI 的 64 位共享库
       （e_machine=EM_AARCH64 等），并报告大小与 sha256；
   [4b] 不存在**未声明 ABI** 的 libnr_jni.so（abiFilters 只发一个 ABI）；
@@ -78,7 +78,7 @@ DEFAULT_SDK_ROOTS: tuple[Path, ...] = (Path("/opt/dev-tools/android-sdk"),)
 
 DEFAULT_PACKAGE = "com.novelreader.android"
 DEFAULT_ABI = "arm64-v8a"
-DEFAULT_MIN_SDK = 31
+DEFAULT_MIN_SDK = 27
 DEFAULT_TARGET_SDK = 36
 JNI_LIB_NAME = "libnr_jni.so"
 

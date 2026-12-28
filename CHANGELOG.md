@@ -33,10 +33,24 @@
 
 ### 变更
 
+- Android `minSdk` 由 31 降至 27（支持 Android 8.1 及以上）；JNI 原生库改按 NDK API 27
+  头文件/桩库链接，APK 校验脚本与真机文档同步更新。当前 APK 仍仅包含 `arm64-v8a`，
+  32 位 ARM（`armeabi-v7a`）尚未适配。`BUILD_MARKER` 更新为
+  `v1-v11-drill-nav-jnifix-2026-12-11`。
 - Android 清单新增 `INTERNET` 权限；仅在启用 WebDAV 时产生网络访问。
 - 桌面与 Android 设置页新增同步配置；书架新增「同步…」方向菜单。
 - 刷新 0.5.0 Linux X11 与 Windows MSVC 出包证据，覆盖包含同步代码的构建。
 - 已知限制 L5 更新为「跨设备同步尚未完成真实网盘/真机验收」，README 与总体方案同步标注。
+
+### 修复
+
+- Android JNI 包装层修复 4 处出参数组类型错位：`nr_create_category` 的 `jlongArray`
+  出参，以及 `nr_delete_category`、`nr_clear_history_entry`、`nr_clear_history_for_book`
+  的 `jintArray` 出参此前误用按字节数校验的 `jni_write_out`，对 long/int 数组会拿元素数
+  与字节数比较而误报 `NR_ERR_INVALID_ARGUMENT`，造成「核心已写入、界面却提示失败/列表不
+  回读」。现改用 `jni_write_long_out` / `jni_write_int_out` 逐元素写回。
+- `verify-android-boundary.py` 新增 [8] JNI 出参数组类型检查（含反向对照），防止
+  `jbyteArray` / `jlongArray` / `jintArray` 与写回器再次错配。
 
 ### 安全与限制
 
@@ -46,6 +60,19 @@
 - 尚未对真实坚果云 / InfiniCLOUD / Nextcloud 做端到端验收；请求配额退避、断点续传、
   书签/分类删除墓碑、逐本冲突处理与后台定时同步仍未实现。
 - Android 真机上的 SAF 目录选择、网络与后台行为仍为「待验证」，不得据此宣称同步已验收。
+
+### 验证（2026-12-28 本机）
+
+- `cargo test --workspace --locked`：通过；`cargo fmt --all -- --check`：通过。
+- `cd android && ./gradlew :app:testDebugUnitTest`：通过（增量构建，UP-TO-DATE）。
+- `verify-android-apk.py` 校验 `dist/app-debug.apk` 与 `dist/app-release-signed.apk`：通过
+  （minSdk 27 / targetSdk 36、`arm64-v8a` JNI 与源码树同哈希、构建标记命中、签名有效）。
+- `verify-android-boundary.py`：通过（34 项断言，含 [8] 出参数组类型与反向对照）；
+  `verify-android-scope`、`verify-android-v11-parity`、`verify-android-device-readiness`、
+  `verify-abi --kotlin`、`verify-core-scope`、`verify-v1-structure`、`verify-desktop-scope` 通过。
+- 未通过：`verify-v1-release.py --desktop --android` 因本机 Rust registry 缓存缺失，
+  192 项发布物依赖无法解析许可证条目（与本次 Android/JNI 改动无关），需恢复缓存后复跑。
+- 未验证：Android 8.1（API 27）真机安装与行为，以及 Android 真机/真实网盘的既有待验证项。
 
 ### 验证（2026-10-26 本机）
 

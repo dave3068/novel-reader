@@ -14,7 +14,7 @@
 
 ```text
 ┌──────────────────────────┐       ┌─────────────────────────────┐
-│ Windows / Linux           │       │ Android 12+                 │
+│ Windows / Linux           │       │ Android 8.1+                │
 │ Rust 应用层               │       │ Kotlin + Jetpack Compose   │
 │ Slint UI                  │       │ Android 生命周期/SAF/返回   │
 │ 原生桌面文件选择          │       │                             │
@@ -147,7 +147,7 @@ V1 不要求实现背景图片。背景图片属于会增加缓存、许可、�
 
 | 平台 | V1 支持目标 | 首发策略 |
 |---|---|---|
-| Android | Android 12+（API 31+） | ARM64（`arm64-v8a`）首发；x86_64 仅用于模拟器/调试 |
+| Android | Android 8.1+（API 27+） | ARM64（`arm64-v8a`）首发；x86_64 仅用于模拟器/调试 |
 | Linux | 项目选定的主流 LTS，首个开发基线为 X11 + glibc 2.28 | 先验证 X11，再补 Wayland |
 | Windows | Windows 10/11，x86_64 | 在发布前建立独立 CI/实机构建门禁 |
 
@@ -157,7 +157,7 @@ Android 首发是否加入 32 位 ARM 不在 V1 第一开发循环内；若需�
 
 - Rust：1.98.0；
 - Slint：1.17.1；
-- Android：JDK 17、compileSdk 36、targetSdk 36、minSdk 31；
+- Android：JDK 17、compileSdk 36、targetSdk 36、minSdk 27；
 - Android NDK：27.3.13750724；
 - Android 构建：Gradle 8.11.1 + AGP 8.10.1 + Kotlin/Compose 2.0.21 的验证组合；
 - Linux Slint 编译必须先加载 `/opt/dev-tools/slint-libs/slint-env.sh`；
@@ -803,7 +803,7 @@ V1.0-alpha 验收：
 工作项：
 
 - 100MB 和 1GB TXT 压力测试；
-- Android 12+ 基准设备和代表性设备测试；
+- Android 12+ 基准设备、Android 8.1 兼容设备和代表性设备测试；
 - Windows 10/11、Linux X11/Wayland 验证；
 - 冷启动、首屏、翻页、内存、静止 CPU/GPU、功耗测量；
 - Android 旋转、后台恢复、进程重建和权限失效回归；
@@ -854,7 +854,7 @@ V1.0-alpha 验收：
 
 ### 13.3 Android 测试
 
-- Android 12、代表性较新 Android；
+- Android 8.1（minSdk 27）、Android 12、代表性较新 Android；
 - 安装、启动、冷启动恢复；
 - SAF 选择 TXT、持久权限、重启后再次打开；
 - 不可随机访问 Provider 的私有复制回退；
@@ -991,7 +991,7 @@ V1 默认不请求网络权限，不含广告、遥测和账号服务。日志�
 
 - [ ] Rust 核心单元、属性、契约测试通过；
 - [ ] 桌面 Linux/Windows 发布物可在干净环境运行；
-- [ ] Android 12+ 安装、启动、SAF、返回、旋转、后台恢复和进程重建通过；
+- [ ] Android 8.1+（含 Android 12+）安装、启动、SAF、返回、旋转、后台恢复和进程重建通过；
 - [ ] JNI 错误、取消、释放和重复打开测试通过；
 - [ ] 200 页正向/100 页反向分页无丢字、重字、非法边界；
 - [ ] 100MB 和 1GB 压力测试证明没有全文载入；

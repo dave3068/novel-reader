@@ -40,14 +40,14 @@ cd ${NR_PROJECT_DIR}
 python3 scripts/verify-android-apk.py android/app/build/outputs/apk/debug/app-debug.apk --abi arm64-v8a
 ```
 
-期望：exit 0，输出包名 `com.novelreader.android`、minSdk 31 / targetSdk 36、
+期望：exit 0，输出包名 `com.novelreader.android`、minSdk 27 / targetSdk 36、
 `lib/arm64-v8a/libnr_jni.so`（含 ELF 头 ABI 判定）、DEX 构建标记命中的 dex 清单、签名状态。
 
 ## 2. 设备前提
 
 | 项 | 要求 | 期望结果 |
 |---|---|---|
-| 系统版本 | Android 12 及以上（minSdk 31） | `adb shell getprop ro.build.version.release` 输出 ≥ 12 |
+| 系统版本 | Android 8.1 及以上（minSdk 27） | `adb shell getprop ro.build.version.release` 输出 ≥ 8.1（或 API ≥ 27） |
 | ABI | arm64-v8a（首发唯一 ABI） | `adb shell getprop ro.product.cpu.abi` 输出 `arm64-v8a` |
 | USB 调试 | 已授权本机 | `adb devices` 列出该设备且状态为 `device`（非 `unauthorized`） |
 | MIUI/澎湃附加开关 | 「USB 安装」与「USB 调试（安全设置）」 | 见 `docs/android/miui-notes.md` |

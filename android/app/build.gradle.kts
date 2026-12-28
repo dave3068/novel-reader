@@ -27,14 +27,15 @@ android {
 
     defaultConfig {
         applicationId = "com.novelreader.android"
-        minSdk = 31
+        // 兼容 Android 8.1（API 27）及以上；首次 Android 12 以外版本的真机/模拟器验证仍未完成。
+        minSdk = 27
         targetSdk = 36
         versionCode = 2
         versionName = "0.5.0"
         // 构建标记：真机/APK 上一眼确认装的是哪一次构建（子规格 A-T7 / 检查项 C8）。
         // AN6 起由 `scripts/build-android-apk.sh` 产出 dist/ 分发包，标记值同步换代，
         // 使 `scripts/verify-android-apk.py` 能证明「本次构建的代码确实进了 APK」。
-        buildConfigField("String", "BUILD_MARKER", "\"v1-v11-drill-nav-2026-10-09\"")
+        buildConfigField("String", "BUILD_MARKER", "\"v1-v11-drill-nav-jnifix-2026-12-11\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf(nrAbi)
@@ -66,7 +67,7 @@ android {
                 storePassword = nrStorePass
                 keyAlias = nrAlias
                 keyPassword = nrKeyPass
-                // v1+v2+v3：minSdk 31 实际上 v2/v3 足够，但同时启用 v1 以兼容旧校验工具。
+                // v1+v2+v3：minSdk 27 时 v2 已受支持，但仍同时启用 v1 以兼容旧校验工具/更旧设备。
                 enableV1Signing = true
                 enableV2Signing = true
                 enableV3Signing = true
