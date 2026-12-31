@@ -3952,6 +3952,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 ui.set_webdav_initial_remote_progress(
                     config.progress == settings::PROGRESS_REMOTE_IF_NEWER,
                 );
+                ui.set_webdav_test_status("".into());
                 ui.set_webdav_dialog_open(true);
                 return;
             }
@@ -5814,6 +5815,32 @@ pub fn run() -> Result<(), slint::PlatformError> {
                     });
                 }
             }
+        }
+    });
+    ui.on_webdav_config_test({
+        let weak = ui.as_weak();
+        move |_enabled, url, user, password| {
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
+            let url = url.as_str().trim().to_string();
+            let user = user.as_str().trim().to_string();
+            if !url.starts_with("https://") || user.is_empty() {
+                ui.set_webdav_test_status("请先填写 https:// 地址与用户名".into());
+                return;
+            }
+            let config = crate::webdav::WebDavConfig {
+                base_url: url,
+                username: user,
+                password: password.to_string(),
+            };
+            let message = match crate::webdav::WebDavClient::new(&config)
+                .and_then(|client| client.check_connection())
+            {
+                Ok(()) => "连接成功：地址与认证有效".to_string(),
+                Err(error) => error,
+            };
+            ui.set_webdav_test_status(message.into());
         }
     });
     ui.on_webdav_config_cancelled({

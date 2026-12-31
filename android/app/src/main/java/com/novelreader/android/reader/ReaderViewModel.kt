@@ -471,6 +471,35 @@ runCatching { hiddenBooks?.load()?.let { hiddenBooksSet.addAll(it) } }
      * 远程布局：`state-<device_id>.json` + `books/<sha256>.txt`。每台设备只写自己的状态文件；
      * 合并语义仍由核心 `nr_sync_import` 裁定。只接受 HTTPS。
      */
+    /** 只读测试 WebDAV 地址/凭据（不写任何文件）。 */
+    fun testWebDav() {
+        if (_ui.value.webDav.busy) return
+        if (!_ui.value.webDav.enabled) {
+            setStatus("WebDAV 未启用：当前按离线模式运行")
+            return
+        }
+        val config = WebDavConfig(
+            enabled = true,
+            baseUrl = _ui.value.webDav.baseUrl,
+            username = _ui.value.webDav.username,
+            password = _ui.value.webDav.password,
+            useRemoteProgress = _ui.value.webDav.useRemoteProgress,
+        )
+        update { it.copy(webDav = it.webDav.copy(busy = true)) }
+        launchSerial {
+            try {
+                withContext(io) { WebDavClient(config).checkConnection() }
+                setStatus("WebDAV 连接成功：地址与认证有效")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                setStatus("WebDAV 测试失败：${error.message ?: "未知错误"}")
+            } finally {
+                update { it.copy(webDav = it.webDav.copy(busy = false)) }
+            }
+        }
+    }
+
     fun syncWebDav(mode: SyncMode = SyncMode.Both) {
         val root = syncStagingRoot
         if (root.isNullOrBlank()) {

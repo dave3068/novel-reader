@@ -65,6 +65,7 @@ fun SettingsScreen(
     onWebDavChange: ((String, String, String) -> Unit)? = null,
     onWebDavEnabledChange: ((Boolean) -> Unit)? = null,
     onWebDavProgressChange: ((Boolean) -> Unit)? = null,
+    onWebDavTest: (() -> Unit)? = null,
     onWebDavSync: (() -> Unit)? = null,
     onRelayout: () -> Unit,
     onSavePosition: () -> Unit,
@@ -374,16 +375,32 @@ fun SettingsScreen(
                     enabled = state.webDav.enabled && onWebDavProgressChange != null,
                 )
             }
-            OutlinedButton(
-                onClick = { onWebDavSync?.invoke() },
-                enabled = onWebDavSync != null && state.webDav.enabled && !state.webDav.busy &&
-                    state.webDav.baseUrl.regionMatches(0, "https://", 0, "https://".length) &&
-                    state.webDav.username.isNotBlank(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { contentDescription = "WebDAV 同步" },
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(if (state.webDav.busy) "正在同步…" else "WebDAV 同步")
+                OutlinedButton(
+                    onClick = { onWebDavTest?.invoke() },
+                    enabled = onWebDavTest != null && state.webDav.enabled && !state.webDav.busy &&
+                        state.webDav.baseUrl.regionMatches(0, "https://", 0, "https://".length) &&
+                        state.webDav.username.isNotBlank(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = "测试 WebDAV 连接" },
+                ) {
+                    Text(if (state.webDav.busy) "测试中…" else "测试连接")
+                }
+                OutlinedButton(
+                    onClick = { onWebDavSync?.invoke() },
+                    enabled = onWebDavSync != null && state.webDav.enabled && !state.webDav.busy &&
+                        state.webDav.baseUrl.regionMatches(0, "https://", 0, "https://".length) &&
+                        state.webDav.username.isNotBlank(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = "WebDAV 同步" },
+                ) {
+                    Text(if (state.webDav.busy) "正在同步…" else "WebDAV 同步")
+                }
             }
             Text(
                 text = "密码暂存于应用私有 SharedPreferences（未接 Keystore）；阶段 1 已知限制。",

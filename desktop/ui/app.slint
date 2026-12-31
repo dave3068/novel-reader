@@ -1489,6 +1489,7 @@ component WebDavDialog inherits Rectangle {
     in property <string> initial-user: "";
     in property <string> initial-password: "";
     in property <bool> initial-remote-progress: false;
+    in property <string> test-status: "";
 
     in-out property <bool> enabled: false;
     in-out property <string> url: "";
@@ -1497,6 +1498,7 @@ component WebDavDialog inherits Rectangle {
     in-out property <bool> remote-progress: false;
 
     callback cancelled();
+    callback test-requested(bool, string, string, string);
     callback saved(bool, string, string, string, bool);
 
     init => {
@@ -1610,10 +1612,24 @@ component WebDavDialog inherits Rectangle {
                 wrap: word-wrap;
                 height: self.preferred-height;
             }
+            if root.test-status != "" : Text {
+                text: root.test-status;
+                font-size: UiMetrics.caption-font-size;
+                color: Skin.text-secondary;
+                wrap: word-wrap;
+                height: self.preferred-height;
+            }
             HorizontalLayout {
                 alignment: end;
                 spacing: UiMetrics.space-8;
                 height: UiMetrics.button-height;
+                TextButton {
+                    variant: 1;
+                    caption: "测试连接";
+                    activated => {
+                        root.test-requested(root.enabled, root.url, root.user, root.password);
+                    }
+                }
                 TextButton {
                     variant: 2;
                     caption: "取消";
@@ -5346,8 +5362,10 @@ export component AppWindow inherits Window {
     in property <string> webdav-initial-user: "";
     in property <string> webdav-initial-password: "";
     in property <bool> webdav-initial-remote-progress: false;
+    in property <string> webdav-test-status: "";
     callback webdav-config-saved(bool, string, string, string, bool);
     callback webdav-config-cancelled();
+    callback webdav-config-test(bool, string, string, string);
 
     // 设置页说明块实测高度回报（转发给 Rust；Rust 据此重算整页高度）。
     callback settings-note-height(int, length);
@@ -6048,7 +6066,11 @@ export component AppWindow inherits Window {
         initial-user: root.webdav-initial-user;
         initial-password: root.webdav-initial-password;
         initial-remote-progress: root.webdav-initial-remote-progress;
+        test-status: root.webdav-test-status;
         cancelled => { root.webdav-config-cancelled(); }
+        test-requested(enabled, url, user, password) => {
+            root.webdav-config-test(enabled, url, user, password);
+        }
         saved(enabled, url, user, password, remote-progress) => {
             root.webdav-config-saved(enabled, url, user, password, remote-progress);
         }

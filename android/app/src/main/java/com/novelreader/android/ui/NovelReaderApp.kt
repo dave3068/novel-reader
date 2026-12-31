@@ -140,6 +140,7 @@ fun NovelReaderApp(
                         onWebDavChange = viewModel::onWebDavConfigChange,
                         onWebDavEnabledChange = viewModel::onWebDavEnabledChange,
                         onWebDavProgressChange = viewModel::onWebDavProgressChange,
+                        onWebDavTest = viewModel::testWebDav,
                         onWebDavSync = { viewModel.syncWebDav() },
                         onRelayout = viewModel::requestRelayout,
                         onSavePosition = viewModel::savePositionNow,
