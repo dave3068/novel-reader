@@ -150,6 +150,9 @@ impl WebDavClient {
         match response {
             Ok(_) => Ok(()),
             Err(ureq::Error::Status(405, _)) | Err(ureq::Error::Status(409, _)) => Ok(()),
+            // 坚果云等对 WebDAV 根集合的 MKCOL 返回 403（OperationNotAllowed）；
+            // 根集合由用户配置的地址本身提供，无需创建。仅对根放宽，子目录 403 仍报错。
+            Err(ureq::Error::Status(403, _)) if path.is_empty() => Ok(()),
             Err(error) => Err(Self::status_error("MKCOL", path, error)),
         }
     }

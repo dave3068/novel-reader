@@ -1,9 +1,17 @@
 package com.novelreader.android.source
 
+import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WebDavClientTest {
+
+    @Test
+    fun okhttpAcceptsWebDavCustomMethods() {
+        // Android HttpURLConnection 会拒绝 MKCOL/PROPFIND；OkHttp 必须允许。
+        Request.Builder().url("https://example.com/dav/").method("MKCOL", null).build()
+        Request.Builder().url("https://example.com/dav/").method("PROPFIND", null).build()
+    }
 
     @Test
     fun parsesNamespacedAndPlainHrefs() {

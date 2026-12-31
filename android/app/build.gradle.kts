@@ -170,6 +170,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview:1.7.8")
     implementation("androidx.compose.material3:material3:1.3.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // 阶段 1 WebDAV：Android HttpURLConnection 拒绝 MKCOL/PROPFIND 等自定义方法；
+    // OkHttp 允许自定义 method（Apache-2.0）。
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // JVM 单元测试（A-T2/A-T3/A-T4/A-T5 的自动检查项都跑这一组任务）。
     testImplementation("junit:junit:4.13.2")

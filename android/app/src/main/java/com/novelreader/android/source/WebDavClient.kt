@@ -1,13 +1,20 @@
 package com.novelreader.android.source
 
 import com.novelreader.android.reader.WebDavConfig
+import okhttp3.Credentials
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.Base64
+import java.util.concurrent.TimeUnit
 
 /**
  * 极简 WebDAV 客户端（阶段 1）：PROPFIND / GET / PUT / HEAD / MKCOL。
+ *
+ * 为什么用 OkHttp：Android 的 `HttpURLConnection.setRequestMethod` 只接受
+ * OPTIONS/GET/HEAD/POST/PUT/DELETE/TRACE/PATCH，MKCOL/PROPFIND 会直接抛
+ * `Expected one of [...] but was MKCOL`；OkHttp 允许 WebDAV 自定义方法。
  *
  * - 只接受 HTTPS（拒绝明文 HTTP）；
  * - 只访问用户配置的同步根目录；
@@ -16,6 +23,13 @@ import java.util.Base64
 class WebDavClient(private val config: WebDavConfig) {
 
     private val base = config.baseUrl.trim().trimEnd('/') + "/"
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .build()
 
     init {
         if (!base.regionMatches(0, "https://", 0, "https://".length)) {
@@ -26,69 +40,70 @@ class WebDavClient(private val config: WebDavConfig) {
         }
     }
 
+    /** 只读连通/认证检查：PROPFIND Depth 0。 */
+    fun checkConnection() {
+        val request = requestBuilder("")
+            .header("Depth", "0")
+            .method("PROPFIND", null)
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (response.code !in 200..299) throw failure("PROPFIND", "", response)
+        }
+    }
+
     fun ensureDir(path: String) {
-        val connection = open("MKCOL", path)
-        try {
-            val code = connection.responseCode
-            // 已存在 / 重定向到已存在目录都视为成功。
-            if (code !in 200..299 && code != 301 && code != 405) {
-                throw failure("MKCOL", path, connection)
-            }
-        } finally {
-            connection.disconnect()
+        val request = requestBuilder(path).method("MKCOL", null).build()
+        client.newCall(request).execute().use { response ->
+            val code = response.code
+            if (code in 200..299) return
+            // 目录已存在：405 Method Not Allowed / 409 Conflict 视为成功。
+            if (code == 405 || code == 409) return
+            // 坚果云等对 WebDAV 根集合的 MKCOL 返回 403
+            // （OperationNotAllowed: collection resource of this location）；
+            // 根集合由用户配置的地址本身提供，无需创建。仅对根放宽，子目录 403 仍报错。
+            if (path.isBlank() && code == 403) return
+            throw failure("MKCOL", path, response)
         }
     }
 
     fun listNames(path: String): List<String> {
-        val body = """<?xml version="1.0" encoding="utf-8"?>
-<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"""
-        val connection = open("PROPFIND", path)
-        connection.setRequestProperty("Depth", "1")
-        connection.setRequestProperty("Content-Type", "application/xml; charset=utf-8")
-        connection.doOutput = true
-        try {
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            if (code !in 200..299) throw failure("PROPFIND", path, connection)
-            val xml = connection.inputStream.use { readAll(it) }.toString(Charsets.UTF_8)
+        // 空 PROPFIND body 即可；Depth: 1 表示列下一层。
+        val request = requestBuilder(path)
+            .header("Depth", "1")
+            .method("PROPFIND", null)
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (response.code !in 200..299) throw failure("PROPFIND", path, response)
+            val xml = response.body?.string().orEmpty()
             return parseWebDavHrefs(xml)
                 .map { percentDecode(it).trimEnd('/').substringAfterLast('/') }
                 .filter { it.isNotEmpty() && it != "." && it != ".." }
                 .distinct()
                 .sorted()
-        } finally {
-            connection.disconnect()
         }
     }
 
     fun get(path: String): ByteArray {
-        val connection = open("GET", path)
-        try {
-            val code = connection.responseCode
-            if (code !in 200..299) throw failure("GET", path, connection)
-            return connection.inputStream.use { readAll(it) }
-        } finally {
-            connection.disconnect()
+        val request = requestBuilder(path).get().build()
+        client.newCall(request).execute().use { response ->
+            if (response.code !in 200..299) throw failure("GET", path, response)
+            return response.body?.bytes() ?: ByteArray(0)
         }
     }
 
     fun put(path: String, bytes: ByteArray) {
-        val connection = open("PUT", path)
-        connection.doOutput = true
-        connection.setRequestProperty("Content-Type", "application/octet-stream")
-        try {
-            connection.outputStream.use { it.write(bytes) }
-            val code = connection.responseCode
-            if (code !in 200..299) throw failure("PUT", path, connection)
-        } finally {
-            connection.disconnect()
+        val request = requestBuilder(path)
+            .put(bytes.toRequestBody("application/octet-stream".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (response.code !in 200..299) throw failure("PUT", path, response)
         }
     }
 
     fun exists(path: String): Boolean {
-        val connection = open("HEAD", path)
-        try {
-            return when (val code = connection.responseCode) {
+        val request = requestBuilder(path).head().build()
+        client.newCall(request).execute().use { response ->
+            return when (val code = response.code) {
                 in 200..299 -> true
                 404 -> false
                 405 -> {
@@ -96,54 +111,32 @@ class WebDavClient(private val config: WebDavConfig) {
                     val name = path.substringAfterLast('/')
                     listNames(parent).any { it == name }
                 }
-                else -> throw failure("HEAD", path, connection)
+                else -> throw failure("HEAD", path, response)
             }
-        } finally {
-            connection.disconnect()
         }
     }
 
-    private fun open(method: String, path: String): HttpURLConnection {
-        val url = if (path.isBlank()) base else "$base${path.trimStart('/')}"
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.requestMethod = method
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 60_000
-        connection.instanceFollowRedirects = true
-        connection.setRequestProperty("Accept-Encoding", "identity")
-        connection.setRequestProperty(
-            "Authorization",
-            "Basic " + Base64.getEncoder().encodeToString(
-                "${config.username}:${config.password}".toByteArray(Charsets.UTF_8),
-            ),
-        )
-        return connection
+    private fun requestBuilder(path: String): Request.Builder {
+        val url = if (path.isBlank()) base else base + path.trimStart('/')
+        return Request.Builder()
+            .url(url)
+            .header("Authorization", Credentials.basic(config.username, config.password))
+            .header("Accept-Encoding", "identity")
     }
 
-    private fun failure(method: String, path: String, connection: HttpURLConnection): IOException {
-        if (connection.responseCode == 401) {
+    private fun failure(method: String, path: String, response: okhttp3.Response): IOException {
+        if (response.code == 401) {
             return IOException(
                 "WebDAV $method ${if (path.isBlank()) "/" else path} 认证失败（HTTP 401）：" +
                     "请确认使用 WebDAV 应用密码（不是登录密码）、用户名/邮箱正确，" +
                     "且地址是该服务的 WebDAV 根地址（例如坚果云 https://dav.jianguoyun.com/dav/）",
             )
         }
-        val detail = runCatching {
-            connection.errorStream?.use { readAll(it).toString(Charsets.UTF_8).trim() }
-        }.getOrNull().orEmpty()
+        val detail = runCatching { response.body?.string()?.trim() }.getOrNull().orEmpty()
         val suffix = if (detail.isEmpty()) "" else "（$detail）"
-        return IOException("WebDAV $method ${if (path.isBlank()) "/" else path} 失败：HTTP ${connection.responseCode}$suffix")
-    }
-
-    private fun readAll(stream: java.io.InputStream): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val buffer = ByteArray(64 * 1024)
-        while (true) {
-            val read = stream.read(buffer)
-            if (read <= 0) break
-            out.write(buffer, 0, read)
-        }
-        return out.toByteArray()
+        return IOException(
+            "WebDAV $method ${if (path.isBlank()) "/" else path} 失败：HTTP ${response.code}$suffix",
+        )
     }
 
     private fun percentDecode(input: String): String {
@@ -166,7 +159,6 @@ class WebDavClient(private val config: WebDavConfig) {
         return out.toByteArray().toString(Charsets.UTF_8)
     }
 }
-
 
 /** 解析 WebDAV PROPFIND 响应中的 href（大小写/命名空间前缀兼容；不引入正则）。 */
 internal fun parseWebDavHrefs(xml: String): List<String> {
