@@ -55,6 +55,30 @@
   这是阶段 1 的已知限制，后续应迁移到 Android Keystore/EncryptedSharedPreferences；
 - 需要 `INTERNET` 权限（已加入 Manifest）。
 
+## 3.0 Android MKCOL/PROPFIND 兼容性
+
+Android 的 `HttpURLConnection.setRequestMethod` 只允许标准方法（OPTIONS/GET/HEAD/POST/PUT/DELETE/TRACE/PATCH），
+调用 `MKCOL`/`PROPFIND` 会抛：
+
+```text
+Expected one of [OPTIONS, GET HEAD, POST, PUT, DELETE, TRACE, PATCH] but was MKCOL
+```
+
+Android WebDAV 客户端已改用 **OkHttp 4.12.0**（Apache-2.0；传递依赖 Okio，Apache-2.0），
+它允许 WebDAV 自定义方法。桌面端使用 Rust `ureq`，不受此限制。
+
+此外，坚果云等服务器对 WebDAV 根集合的 `MKCOL` 返回
+`403 OperationNotAllowed`（“The operation is not allowed on the collection resource of this location”），
+因为配置地址本身就是已存在的根集合。桌面端与 Android 端现将**根路径的 403** 视为成功，
+子目录的 `405/409` 也视为目录已存在；子目录 `403` 仍报错（通常是缺少写权限）。
+
+## 3.0.1 测试连接按钮
+
+- 桌面 WebDAV 配置对话框：点击「测试连接」执行只读 `PROPFIND Depth 0`；
+  成功显示“连接成功：地址与认证有效”，失败显示具体 401/403/429/证书错误。
+- Android 设置页 WebDAV 区域：点击「测试连接」同理；不写任何文件。
+- 测试结果只用于诊断，不改变配置，也不触发同步。
+
 ## 3.1 401 排查（MKCOL/PROPFIND 认证失败）
 
 `HTTP 401` 表示服务端拒绝了 Basic Auth，不是目录已存在/无权限：
@@ -109,8 +133,8 @@
 - 桌面 WebDAV 代码编译/单测（URL 校验、XML href 解析、SHA-256 过滤）；
   另有**本机 loopback 最小 WebDAV 桩**（MKCOL/PROPFIND/PUT/HEAD/GET）验证客户端请求形态：
   `cargo test --manifest-path crates/desktop-app/Cargo.toml webdav`；
-- Android 编译/单测（含 WebDAV 配置存储、PROPFIND href 解析）：
-  `cd android && ./gradlew :app:testDebugUnitTest`；
+- Android 编译/单测（含 WebDAV 配置存储、PROPFIND href 解析、OkHttp 自定义方法可用性）：
+  `cd android && ./gradlew :app:testDebugUnitTest`（353 项）；
 - 门禁：`verify-core-scope`、`verify-abi --kotlin`、`verify-desktop-scope`、
   `verify-android-boundary`、`verify-android-scope`、`verify-android-v11-parity`。
 

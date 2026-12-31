@@ -86,7 +86,7 @@ adb install -r ${NR_PROJECT_DIR}/dist/app-debug.apk
 | S12 | 崩溃日志排查 | `adb logcat -d > results/verify/android-device-logs/logcat.txt` | 无本包名 PID 的 `FATAL EXCEPTION`（shell 进程崩溃不算） | 待验证 |
 | S13 | 阶段 0 目录包导出 | 设置 → 同步 → 导出同步包 → 选择一个本地目录 | 生成 `novel-reader-sync/state.json` 与 `books/`；无崩溃；原 TXT 未变 | 待验证 |
 | S14 | 阶段 0 目录包导入 | 将同步包放到另一台设备可选目录 → 设置 → 导入同步包 | 书籍/进度/书签/设置合并；重启后同步书仍在书架；重复导入不产生重复 | 待验证 |
-| S15 | WebDAV 同步 | 设置 → 启用 WebDAV → 填 HTTPS 地址/用户名/应用密码 → 书架「同步」选择拉取/上传/双向 | 关闭开关时离线可正常用；成功后显示统计；失败有可读错误；不修改原 TXT；弱网/429 行为记录 | 待验证 |
+| S15 | WebDAV 同步 | 设置 → 启用 WebDAV → 填 HTTPS 地址/用户名/应用密码 → 先点「测试连接」→ 书架「同步」选择拉取/上传/双向 | 关闭开关时离线可正常用；测试连接成功/失败有明确提示；成功后显示统计；失败有可读错误；不修改原 TXT；弱网/429 行为记录 | 待验证 |
 
 ## 5. 证据与路径约定
 

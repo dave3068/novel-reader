@@ -173,7 +173,7 @@ novel-reader-sync/
 
 - `cargo test --workspace --locked`：通过；
 - `cargo test --manifest-path crates/desktop-app/Cargo.toml`：通过（186 项 + 测试二进制）；
-- `cd android && ./gradlew :app:testDebugUnitTest`：通过（352 项，含新增同步书/WebDAV 配置与解析测试）；
+- `cd android && ./gradlew :app:testDebugUnitTest`：通过（353 项，含新增同步书/WebDAV 配置与解析测试）；
 - `python3 scripts/verify-abi.py --kotlin android/app/src/main/java`：通过（42 项）；
 - `python3 scripts/verify-android-v11-parity.py`：通过；
 - `python3 scripts/verify-android-boundary.py`：通过；
